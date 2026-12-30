@@ -43,9 +43,27 @@ KNOWN = {
     '78b2236ee2e74e27989b101cdeab69b63c4f25be1e9da0b2c4698f65db5f11b9': 'v3',
     '5c4e43f841dbdffe058abfc18568704b2eb2a10f4b44140c270d68eaeda5d14f': '5g_v3',
     'c4c06f9370469cd92c45b942e0aafd8e2cc63ced7d232c879cebb7750945526a': '5g_v4',
+    'dbf1785c14785bed87fa6ed3b147731a83f2e121671bcc8bf3aad7a1d64e438e': '5g_v5',
 }
 ALLOW = {36, 40, 44, 48}
 TAB = 0xc0ddfb78 - B
+V5_CAVE_VA = 0xc0550910   # bowCmdGetMacStatus (unused BT 3.0+HS AMP)
+V5_CAVE = [
+    0xe3a00000, 0xe12fff1e, 0xe59404a8, 0xe3500000, 0x13a01000, 0x1bffac63,
+    0xeb000004, 0xea009f12, 0xe3a00000, 0xeb000001, 0xea009f2f, 0xe1a00000,
+    0xe92d4070, 0xe30f1b78, 0xe34c10dd, 0xe3a02027, 0xe3a05000, 0xe1d130b6,
+    0xe5914008, 0xe1530000, 0x0a000004, 0xe243c024, 0xe35c000c, 0x8a000003,
+    0xe31c0003, 0x1a000001, 0xe3c4c00a, 0xea000000, 0xe384c00a, 0xe15c0004,
+    0x1581c008, 0x13a05001, 0xe2811034, 0xe2522001, 0x1affffed, 0xe3550000,
+    0x08bd8070, 0xe24dd020, 0xe1a0000d, 0xe3a01000, 0xe5801000, 0xe5801004,
+    0xe3e02000, 0xe5802008, 0xe3a02002, 0xe580200c, 0xe5801010, 0xe3032030,
+    0xe5802014, 0xe5801018, 0xe580101c, 0xeb10429f, 0xe28dd020, 0xe8bd8070,
+]
+V5_HOOKS = [
+    (0xc0578894 - B, 0xeaffff38, 0xeaff601f),
+    (0xc0578a48 - B, 0xeafffeeb, 0xeaff5fb8),
+    (0xc0578ae0 - B, 0xeafffea5, 0xeaff5f8c),
+]
 
 
 def sha(b):
@@ -81,14 +99,20 @@ def expected_kernel(stock_raw, variant):
     for o, w in ((F, 0xe1b00003), (F + 4, 0x089da800), (F + 8, 0x1593c00c), (F + 12, 0x15930000)):
         struct.pack_into('<I', p, o, w)
     struct.pack_into('<I', p, 0xc05a6298 - B, 0xeaffffe5)
-    if variant in ('5g_v3', '5g_v4'):
+    if variant in ('5g_v3', '5g_v4', '5g_v5'):
         struct.pack_into('<I', p, 0xc053987c - B, 0xe3a02001)
-    if variant == '5g_v4':
+    if variant in ('5g_v4', '5g_v5'):
         for i in range(39):
             o = TAB + i * 0x34
             ch = struct.unpack_from('<H', p, o + 6)[0]
             if ch not in ALLOW:
                 p[o + 8] = 0x0a
+    if variant == '5g_v5':
+        co = V5_CAVE_VA - B
+        for i, w in enumerate(V5_CAVE):
+            struct.pack_into('<I', p, co + 4 * i, w)
+        for o, _, nw in V5_HOOKS:
+            struct.pack_into('<I', p, o, nw)
     return bytes(p)
 
 
@@ -372,9 +396,11 @@ def emu_functions(stock, b, variant, ck):
         n += 1
     ck(ok, 'assocProcessRxAssocReqFrame: %d cases, ID 255 skipped, every other ID identical to stock; SP and r4-r11 preserved' % n)
 
-    # ---- v4: GO/AP channel restriction ----
-    if variant == '5g_v4':
+    # ---- v4/v5: GO/AP channel restriction & dynamic STA follower ----
+    if variant in ('5g_v4', '5g_v5'):
         emu_channels(b['raw'], ck)
+    if variant == '5g_v5':
+        emu_v5_follower(b['raw'], ck)
 
 
 def emu_channels(code_v4, ck):
@@ -445,6 +471,100 @@ def emu_channels(code_v4, ck):
     ok &= can(c48, 2, 5230, 9) == 1 and can(c48, 2, 5250, 9) == 0
     ck(ok, 'cfg80211_reg_can_beacon: GO/AP only on 5 GHz channels 36-48, also after beacon hints; HT40 48+44 allowed, 48+52 refused')
 
+
+
+def emu_v5_follower(code_v5, ck):
+    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_ARM, UC_HOOK_CODE
+    from unicorn.arm_const import (
+        UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3,
+        UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6, UC_ARM_REG_R7,
+        UC_ARM_REG_R8, UC_ARM_REG_R9, UC_ARM_REG_R10, UC_ARM_REG_R11,
+        UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC,
+    )
+    u = Uc(UC_ARCH_ARM, UC_MODE_ARM)
+    u.mem_map(0xc0000000, 0x1400000)
+    u.mem_write(B, code_v5)
+    u.mem_map(0x10000, 0x20000)
+    w = lambda ad, x: u.mem_write(ad, struct.pack('<I', x))
+    for t in (0xc0e24528, 0xc0e2467c):
+        w(t, 0)
+    for n in ('wiphy_idx_to_wiphy', 'rtnl_is_locked', 'nl80211_send_beacon_hint_event'):
+        w(SYMS[n], 0xe3a00001); w(SYMS[n] + 4, 0xe12fff1e)
+    W_ = 0x11000
+    w(W_ + 0x28, 1); w(W_ + 0xa8, 0xc0de04b8); w(W_ + 0xac, 0xc0de04f4)
+    w(0xc11084ec, 0x12000); u.mem_write(0x1200c, b'00')
+    w(0xc0e1a730, 0x13000); w(0x1300c, 1)
+
+    sta_ch = [0]
+    reg_events = []
+    def hook_fn(uc, addr, size, ud):
+        if addr == 0xc053bab8:
+            assert uc.reg_read(UC_ARM_REG_R1) == 0
+            uc.reg_write(UC_ARM_REG_R0, sta_ch[0])
+        elif addr == 0xc0961460:
+            assert uc.reg_read(UC_ARM_REG_SP) % 8 == 0
+            req = bytes(uc.mem_read(uc.reg_read(UC_ARM_REG_R0), 32))
+            widx, init = struct.unpack_from('<iI', req, 8)
+            reg_events.append((widx, init, req[20:22]))
+    w(0xc053bab8, 0xe12fff1e); w(0xc0961460, 0xe12fff1e)
+    u.hook_add(UC_HOOK_CODE, hook_fn, begin=0xc053bab8, end=0xc053babb)
+    u.hook_add(UC_HOOK_CODE, hook_fn, begin=0xc0961460, end=0xc0961463)
+
+    GLUE, ADAP = 0x15000, 0x16000
+    w(GLUE + 0x4a8, ADAP)
+    saved = [UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6, UC_ARM_REG_R7,
+             UC_ARM_REG_R8, UC_ARM_REG_R9, UC_ARM_REG_R10, UC_ARM_REG_R11]
+
+    def run_hook(hook_va, end_va, glue=GLUE):
+        for i, r in enumerate(saved):
+            u.reg_write(r, 0x22000 + i)
+        u.reg_write(UC_ARM_REG_R4, glue)
+        u.reg_write(UC_ARM_REG_SP, 0x2f000)
+        u.emu_start(hook_va, end_va, count=5000)
+        assert u.reg_read(UC_ARM_REG_PC) == end_va and u.reg_read(UC_ARM_REG_SP) == 0x2f000
+        assert u.reg_read(UC_ARM_REG_R4) == glue
+        assert all(u.reg_read(r) == 0x22000 + i for i, r in enumerate(saved[1:], 1))
+
+    def allowed_5g():
+        out = []
+        for i in range(39):
+            c = TAB + B + i * 0x34
+            f, ch, _ = struct.unpack('<HHI', bytes(u.mem_read(c + 4, 8)))
+            u.mem_write(0x14000, struct.pack('<4I', c, 1, f, 0))
+            u.reg_write(UC_ARM_REG_R0, W_); u.reg_write(UC_ARM_REG_R1, 0x14000); u.reg_write(UC_ARM_REG_R2, 9)
+            u.reg_write(UC_ARM_REG_SP, 0x2e000); u.reg_write(UC_ARM_REG_LR, 0x10000)
+            u.emu_start(SYMS['cfg80211_reg_can_beacon'], 0x10000, count=20000)
+            if u.reg_read(UC_ARM_REG_R0) == 1:
+                out.append(ch)
+        return out
+
+    ok = True
+    u.reg_write(UC_ARM_REG_SP, 0x2f000); u.reg_write(UC_ARM_REG_LR, 0x10000)
+    u.emu_start(0xc0550910, 0x10000, count=100)
+    ok &= u.reg_read(UC_ARM_REG_R0) == 0
+
+    sta_ch[0] = 100; reg_events.clear()
+    run_hook(0xc0578894, 0xc057857c)
+    ok &= allowed_5g() == [36, 40, 44, 48, 100] and reg_events == [(-1, 2, b'00')]
+
+    sta_ch[0] = 104; reg_events.clear()
+    run_hook(0xc0578ae0, 0xc057857c)
+    ok &= allowed_5g() == [36, 40, 44, 48, 104] and len(reg_events) == 1
+
+    sta_ch[0] = 6; reg_events.clear()
+    run_hook(0xc0578ae0, 0xc057857c)
+    ok &= allowed_5g() == [36, 40, 44, 48] and len(reg_events) == 1
+
+    sta_ch[0] = 52; run_hook(0xc0578894, 0xc057857c)
+    ok &= allowed_5g() == [36, 40, 44, 48, 52]
+    reg_events.clear(); run_hook(0xc0578a48, 0xc05785fc)
+    ok &= allowed_5g() == [36, 40, 44, 48] and len(reg_events) == 1
+    reg_events.clear(); run_hook(0xc0578a48, 0xc05785fc)
+    ok &= len(reg_events) == 0
+
+    w(GLUE + 0x4a8, 0); run_hook(0xc0578894, 0xc057857c)
+    ok &= allowed_5g() == [36, 40, 44, 48]
+    ck(ok, 'v5 dynamic STA-channel follower: connect ch100 / roam ch104 / roam ch6 / disconnect / NULL prAdapter + reg-change event')
 
 # Symbol addresses used by the v4 channel check (from /proc/kallsyms of this kernel build).
 SYMS = {

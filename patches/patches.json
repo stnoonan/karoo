@@ -362,6 +362,44 @@
           "new": "0a"
         }
       ]
+    },
+    "v5_sta_channel_follower": {
+      "purpose": "Dynamic STA-channel follower on top of v4: when the STA interface connects or roams in kalIndicateStatusAndComplete, query wlanGetChannelNumberByNetwork(prAdapter, 0) and clear NO_IR|RADAR (0x0a) on that single 5 GHz channel in mtk_5ghz_a_channels (keeping 36/40/44/48 always allowed and all other 5 GHz channels marked 0x0a, preserving DISABLED bit 0). On STA disconnect, restore 0x0a on all non-36..48 channels. Emit nl80211_send_reg_change_event (initiator=NL80211_REGDOM_SET_BY_DRIVER, alpha2=\"00\") only when flags actually change so wpa_supplicant refreshes p2p0 channel flags. Helper lives in bowCmdGetMacStatus (unused Bluetooth 3.0+HS AMP, 0xc0550910), leaving mov r0,#0; bx lr at its entry.",
+      "cave_function": "bowCmdGetMacStatus (0xc0550910)",
+      "cave": {
+        "offset": "0x548910",
+        "va": "0xc0550910",
+        "word_count": 54,
+        "old_hex": "0dc0a0e1f0db2de904b04ce2a8d04de2005050e20030a0e30170a0e1bd304be57100000a3000a0e30030a0e30160a0e3b8300be5bc600be5128befeb004050e26100000a0230a0e30030c4e50130d7e5047084e22c10a0e3b210c4e10700a0e10130c4e541bdf4eb0500a0e1cd6b01ebc5cb85e2bc104be2be204be2b8304be2000090e20100a0130a00c4e5d0e0bce50500a0e104e084e5b4c0dce1b4c0c7e15b6a01eb009050e20d00000abc201be5be305be50b60c4e50c20c4e50d30c4e5b03208e30410a0e1030095e79fb900eb0400a0e19e89efeb",
+        "new_hex": "0000a0e31eff2fe1a80494e5000050e30010a01363acff1b040000eb129f00ea0000a0e3010000eb2f9f00ea0000a0e170402de9781b0fe3dd104ce32720a0e30050a0e3b630d1e1084091e5000053e10400000a24c043e20c005ce30300008a03001ce30100001a0ac0c4e3000000ea0ac084e304005ce108c081150150a013341081e2012052e2edffff1a000055e37080bd0820d04de20d00a0e10010a0e3001080e5041080e50020e0e3082080e50220a0e30c2080e5101080e5302003e3142080e5181080e51c1080e59f4210eb20d08de27080bde8"
+      },
+      "hooks_function": "kalIndicateStatusAndComplete",
+      "hooks": [
+        {
+          "offset": "0x570894",
+          "va": "0xc0578894",
+          "old": "38ffffea",
+          "new": "1f60ffea",
+          "old_insn": "b 0xc057857c",
+          "new_insn": "b 0xc0550918 (helper_sta_connect)"
+        },
+        {
+          "offset": "0x570a48",
+          "va": "0xc0578a48",
+          "old": "ebfeffea",
+          "new": "b85fffea",
+          "old_insn": "b 0xc05785fc",
+          "new_insn": "b 0xc0550930 (helper_sta_disconnect)"
+        },
+        {
+          "offset": "0x570ae0",
+          "va": "0xc0578ae0",
+          "old": "a5feffea",
+          "new": "8c5fffea",
+          "old_insn": "b 0xc057857c",
+          "new_insn": "b 0xc0550918 (helper_sta_connect)"
+        }
+      ]
     }
   },
   "variants": {
@@ -393,7 +431,19 @@
         "optional_5ghz_enable",
         "v4_go_ap_channel_limit"
       ],
-      "note": "recommended if using 5 GHz"
+      "note": "static 36-48 only; GO fails if STA is associated on a DFS channel"
+    },
+    "5g_v5": {
+      "file": "patched_boot_5g_v5.img",
+      "sha256": "dbf1785c14785bed87fa6ed3b147731a83f2e121671bcc8bf3aad7a1d64e438e",
+      "includes": [
+        "crash1_p2p_null_band",
+        "crash2_assoc_ext_ie",
+        "optional_5ghz_enable",
+        "v4_go_ap_channel_limit",
+        "v5_sta_channel_follower"
+      ],
+      "note": "recommended if using 5 GHz: allows GO on the active STA 5 GHz channel while associated, stays on 36-48 otherwise"
     }
   }
 }

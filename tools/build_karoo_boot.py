@@ -10,10 +10,11 @@ with "karoo_mtk.py boot" or "karoo_mtk.py backup"). Its SHA-256 must be
 990f4ff10504f60f259b02198aecacb64280f5be180ad86611615af254a8aa4e
 (Hammerhead software 4.122.1, boot image built 22 Dec 2022).
 
-Variants (default: all three):
+Variants (default: all four):
     v3     both crash fixes, 5 GHz left disabled (2.4 GHz only)
     5g_v3  both crash fixes + 5 GHz enabled
     5g_v4  5g_v3 + P2P GO/AP restricted to 5 GHz channels 36-48
+    5g_v5  5g_v4 + dynamic STA-channel follower for P2P GO on DFS channels
 
 The patches are applied to the decompressed kernel. The kernel's gzip stream
 is then rebuilt so that it has EXACTLY the original length (6,494,299 bytes):
@@ -64,13 +65,33 @@ CRASH2 = [(N, 0x1affffe5, 0xeaffffe5)]
 # Optional: fgEnable5GBand = 1.
 FIVEG = [(G5, 0xe3a02000, 0xe3a02001)]
 
+V5_CAVE_VA = 0xc0550910   # bowCmdGetMacStatus (unused BT 3.0+HS AMP)
+V5_CAVE = [
+    0xe3a00000, 0xe12fff1e, 0xe59404a8, 0xe3500000, 0x13a01000, 0x1bffac63,
+    0xeb000004, 0xea009f12, 0xe3a00000, 0xeb000001, 0xea009f2f, 0xe1a00000,
+    0xe92d4070, 0xe30f1b78, 0xe34c10dd, 0xe3a02027, 0xe3a05000, 0xe1d130b6,
+    0xe5914008, 0xe1530000, 0x0a000004, 0xe243c024, 0xe35c000c, 0x8a000003,
+    0xe31c0003, 0x1a000001, 0xe3c4c00a, 0xea000000, 0xe384c00a, 0xe15c0004,
+    0x1581c008, 0x13a05001, 0xe2811034, 0xe2522001, 0x1affffed, 0xe3550000,
+    0x08bd8070, 0xe24dd020, 0xe1a0000d, 0xe3a01000, 0xe5801000, 0xe5801004,
+    0xe3e02000, 0xe5802008, 0xe3a02002, 0xe580200c, 0xe5801010, 0xe3032030,
+    0xe5802014, 0xe5801018, 0xe580101c, 0xeb10429f, 0xe28dd020, 0xe8bd8070,
+]
+V5_HOOKS = [
+    (0xc0578894 - B, 0xeaffff38, 0xeaff601f),
+    (0xc0578a48 - B, 0xeafffeeb, 0xeaff5fb8),
+    (0xc0578ae0 - B, 0xeafffea5, 0xeaff5f8c),
+]
+
 VARIANTS = {
-    'v3':    dict(file='patched_boot_v3.img',    words=CRASH1 + CRASH2,         fiveg_channels=False,
+    'v3':    dict(file='patched_boot_v3.img',    words=CRASH1 + CRASH2,                   fiveg_channels=False, v5_cave=False,
                   sha256='78b2236ee2e74e27989b101cdeab69b63c4f25be1e9da0b2c4698f65db5f11b9'),
-    '5g_v3': dict(file='patched_boot_5g_v3.img', words=CRASH1 + FIVEG + CRASH2, fiveg_channels=False,
+    '5g_v3': dict(file='patched_boot_5g_v3.img', words=CRASH1 + FIVEG + CRASH2,           fiveg_channels=False, v5_cave=False,
                   sha256='5c4e43f841dbdffe058abfc18568704b2eb2a10f4b44140c270d68eaeda5d14f'),
-    '5g_v4': dict(file='patched_boot_5g_v4.img', words=CRASH1 + FIVEG + CRASH2, fiveg_channels=True,
+    '5g_v4': dict(file='patched_boot_5g_v4.img', words=CRASH1 + FIVEG + CRASH2,           fiveg_channels=True,  v5_cave=False,
                   sha256='c4c06f9370469cd92c45b942e0aafd8e2cc63ced7d232c879cebb7750945526a'),
+    '5g_v5': dict(file='patched_boot_5g_v5.img', words=CRASH1 + FIVEG + CRASH2 + V5_HOOKS, fiveg_channels=True,  v5_cave=True,
+                  sha256='dbf1785c14785bed87fa6ed3b147731a83f2e121671bcc8bf3aad7a1d64e438e'),
 }
 
 
@@ -263,6 +284,12 @@ def build(st, name):
     print(v['file'])
     # stage 1: code patches, window from before the 5 GHz byte to after the assoc patch
     k1 = apply_words(st.raw, v['words'])
+    if v.get('v5_cave'):
+        kb = bytearray(k1)
+        co = V5_CAVE_VA - B
+        for i, w in enumerate(V5_CAVE):
+            struct.pack_into('<I', kb, co + 4 * i, w)
+        k1 = bytes(kb)
     body1 = splice(st, st.raw, k1, G5, N + 4 + 32768, 9)
     img1 = pack(st, k1, body1)
     if not v['fiveg_channels']:
@@ -290,7 +317,7 @@ def main():
     os.makedirs(a.outdir, exist_ok=True)
     bad = 0
     sums = []
-    for name in (a.variant or ['v3', '5g_v3', '5g_v4']):
+    for name in (a.variant or ['v3', '5g_v3', '5g_v4', '5g_v5']):
         out = build(st, name)
         h = hashlib.sha256(out).hexdigest()
         v = VARIANTS[name]

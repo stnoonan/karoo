@@ -77,7 +77,9 @@ IMAGES={
         'patched_boot_v3.img':'78b2236ee2e74e27989b101cdeab69b63c4f25be1e9da0b2c4698f65db5f11b9',
         'patched_boot_5g_v3.img':'5c4e43f841dbdffe058abfc18568704b2eb2a10f4b44140c270d68eaeda5d14f',
         # v4: + P2P GO/AP limited to 5 GHz ch 36-48
-        'patched_boot_5g_v4.img':'c4c06f9370469cd92c45b942e0aafd8e2cc63ced7d232c879cebb7750945526a'}
+        'patched_boot_5g_v4.img':'c4c06f9370469cd92c45b942e0aafd8e2cc63ced7d232c879cebb7750945526a',
+        # v5: + dynamic STA-channel follower for P2P GO on DFS channels
+        'patched_boot_5g_v5.img':'dbf1785c14785bed87fa6ed3b147731a83f2e121671bcc8bf3aad7a1d64e438e'}
 BOOT_ADDR=60416*512; BOOT_LEN=16*1024*1024
 def sha(fn):
     try:

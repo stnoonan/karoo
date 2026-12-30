@@ -141,5 +141,43 @@ Caveat: if the station interface is connected on a DFS channel, an autonomous
 group owner that would follow that channel can no longer start there, so
 starting the group fails in that situation.
 
-Status: 5g_v4 was flashed and read back on 30 Dec 2026 at 00:52 (UTC+0). Its
-behaviour on the device has not been verified yet.
+Status: 5g_v4 booted on device, and hit that caveat when the station
+interface rejoined a home router on DFS channel 100 after Open Headunit
+re-enabled Wi-Fi.
+
+## v5: dynamic STA-channel follower
+
+In Android's `wpa_supplicant` on the Karoo, `p2p0`'s usable channel list is
+read from `mtk_5ghz_a_channels` via `NL80211_CMD_GET_WIPHY` and refreshed
+on `NL80211_CMD_REG_CHANGE` (`wpas_p2p_update_channel_list`). When `wlan0`
+is associated on a DFS channel, the external AP is the DFS master.
+
+v5 keeps v4's static `0x0a` (`NO_IR | RADAR`) flags on all 35 non-36..48
+entries of `mtk_5ghz_a_channels` at boot, and adds a 54-instruction helper
+in `bowCmdGetMacStatus` (`0xc0550910`, 640 bytes, unused Bluetooth 3.0+HS
+AMP, inside the existing stage-1 deflate window `0x52fced..0x5ae160`),
+leaving `mov r0, #0; bx lr` at `0xc0550910`:
+
+- `0xc0550918` (`helper_sta_connect`, hooked from `0xc0578894` after
+  `cfg80211_connect_result` with status 0, and `0xc0578ae0` after
+  `cfg80211_roamed_bss`): loads `prAdapter = [r4, #0x4a8]`, calls
+  `wlanGetChannelNumberByNetwork(prAdapter, 0)` (`0xc053bab8`) if non-NULL,
+  updates `mtk_5ghz_a_channels`, and branches to `0xc057857c`.
+- `0xc0550930` (`helper_sta_disconnect`, hooked from `0xc0578a48` after
+  `cfg80211_disconnected`): resets `sta_ch = 0`, restores `0x0a` on all
+  non-36..48 entries, and branches to `0xc05785fc`.
+- `0xc0550940` (`update_p2p_5g_channels`): loops over all 39 entries of
+  `mtk_5ghz_a_channels`, clearing `0x0a` only for `hw_value == sta_ch` or
+  `{36, 40, 44, 48}` and setting `0x0a` otherwise (preserving `DISABLED`
+  bit 0). Only when at least one entry changed, builds a zeroed 32-byte
+  `struct regulatory_request` on an 8-byte-aligned stack (`wiphy_idx = -1`,
+  `initiator = 2` (`NL80211_REGDOM_SET_BY_DRIVER`), `alpha2 = "00"`) and
+  calls `nl80211_send_reg_change_event` (`0xc0961460`).
+
+Emulation verifies the zImage decompressor stub, boot/beacon-hint channel
+restrictions, and dynamic transitions across connect (ch 100), roam
+(ch 104, then 2.4 GHz ch 6), disconnect, duplicate events, and NULL
+`prAdapter`.
+
+Status: 5g_v5 was flashed and read back on 30 Dec 2026 at 10:06 (UTC+0).
+On-device verification is pending.

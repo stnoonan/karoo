@@ -26,8 +26,9 @@ other input.
 | v3 | both crash fixes, 5 GHz left disabled (2.4 GHz only) | `patched_boot_v3.img` | `78b2236ee2e74e27989b101cdeab69b63c4f25be1e9da0b2c4698f65db5f11b9` |
 | 5g_v3 | both crash fixes + 5 GHz enabled | `patched_boot_5g_v3.img` | `5c4e43f841dbdffe058abfc18568704b2eb2a10f4b44140c270d68eaeda5d14f` |
 | 5g_v4 | 5g_v3 + group owner / AP limited to 5 GHz channels 36-48 | `patched_boot_5g_v4.img` | `c4c06f9370469cd92c45b942e0aafd8e2cc63ced7d232c879cebb7750945526a` |
+| 5g_v5 | 5g_v4 + dynamic STA-channel follower for P2P GO on DFS channels | `patched_boot_5g_v5.img` | `dbf1785c14785bed87fa6ed3b147731a83f2e121671bcc8bf3aad7a1d64e438e` |
 
-Use v3 if you do not want 5 GHz. If you enable 5 GHz, use 5g_v4.
+Use v3 if you do not want 5 GHz. If you enable 5 GHz, use 5g_v5.
 
 No boot images are distributed here, because they contain Hammerhead's
 firmware. Build them from your own dump.
@@ -110,6 +111,35 @@ unchanged, so normal Wi-Fi still works on any channel.
 149-173 and 184-216. The offsets are listed in
 [patches/patches.json](patches/patches.json).
 
+### v5: allow the group owner to follow an associated STA onto a DFS channel
+
+On 5g_v4, Open Headunit Native failed at home when the station interface was
+connected to a router on 5 GHz channel 100 (5500 MHz, DFS): Open Headunit
+re-enables Wi-Fi so Android rejoins the saved network, the MT6625L is
+single-channel, and v4's static `NO_IR | RADAR` flags caused `wpa_supplicant`
+to refuse starting the group owner on channel 100.
+
+v5 keeps v4's static `NO_IR | RADAR` flags at boot (so an autonomous group
+owner still stays on 36, 40, 44 or 48, or 2.4 GHz), and adds a 54-instruction
+helper in the unused Bluetooth 3.0+HS AMP handler `bowCmdGetMacStatus`
+(`0xc0550910`, leaving `mov r0, #0; bx lr` at its entry), hooked from three
+tail-branches in `kalIndicateStatusAndComplete`:
+
+| VA | Decompressed offset | Hook |
+|---|---|---|
+| `0xc0578894` | `0x570894` | STA connect (`cfg80211_connect_result` status 0) -> `0xc0550918` |
+| `0xc0578ae0` | `0x570ae0` | STA roam (`cfg80211_roamed_bss`) -> `0xc0550918` |
+| `0xc0578a48` | `0x570a48` | STA disconnect (`cfg80211_disconnected`) -> `0xc0550930` |
+
+On connect or roam the helper calls `wlanGetChannelNumberByNetwork(prAdapter, 0)`
+(`0xc053bab8`) and clears `NO_IR | RADAR` (`0x0a`) only on that single 5 GHz
+channel in `mtk_5ghz_a_channels` (preserving bit 0, `DISABLED`), while keeping
+channels 36-48 allowed and every other 5 GHz channel marked `0x0a`. On
+disconnect (or roaming to 2.4 GHz) it restores `0x0a` on all non-36-48
+channels. Whenever any channel flag actually changes, it calls
+`nl80211_send_reg_change_event` (`0xc0961460`) so `wpa_supplicant` refreshes
+`p2p0`'s channel list.
+
 ## Packaging: keep the gzip stream length
 
 The kernel is a gzip-compressed zImage. Its decompressor stub reads the
@@ -134,7 +164,7 @@ Requirements: Python 3 and the zlib shared library (`libz.so.1` on Linux).
 
        python3 tools/build_karoo_boot.py boot.img -o out
 
-   Add `--variant v3`, `--variant 5g_v3` or `--variant 5g_v4` to build one
+   Add `--variant v3`, `--variant 5g_v3`, `--variant 5g_v4` or `--variant 5g_v5` to build one
    variant. Each output is checked against the SHA-256 in the table above.
 3. Verify offline:
 
@@ -184,7 +214,7 @@ Safety procedure:
 2. Copy your stock dump to `flash/boot.img` and the built image to `flash/`.
 3. Start the write, for example:
 
-       python karoo_mtk.py flashboot --image patched_boot_5g_v4.img --hours 1
+       python karoo_mtk.py flashboot --image patched_boot_5g_v5.img --hours 1
 
 4. With the Karoo off, plug it in without pressing any buttons. The wrapper
    catches the preloader.
@@ -207,8 +237,11 @@ Safety procedure:
 - 5g_v3: wireless Android Auto (Google Maps) ran in Open Headunit Native mode
   with a Pixel 11 Pro, with no hotspot. The group ran on 5500 MHz, which led
   to v4.
-- 5g_v4: flashed and read back on 30 Dec 2026 at 00:52 (UTC+0). On-device
-  verification is still pending.
+- 5g_v4: booted on device, but Open Headunit Native could not create the
+  Wi-Fi Direct group while the station interface was associated on DFS
+  channel 100 (5500 MHz), which led to v5.
+- 5g_v5: flashed and read back on 30 Dec 2026 at 10:06 (UTC+0). On-device
+  verification is pending.
 
 ## Risks and legal notes
 
@@ -239,7 +272,7 @@ Safety procedure:
     README.md
     LICENSE                      GPL-2.0
     patches/patches.json         offsets, addresses, original and patched bytes
-    tools/build_karoo_boot.py    builds v3, 5g_v3 and 5g_v4 from a stock boot dump
+    tools/build_karoo_boot.py    builds v3, 5g_v3, 5g_v4 and 5g_v5 from a stock boot dump
     tools/verify_karoo_boot.py   offline checks and optional emulation
     tools/karoo_mtk.py           mtkclient wrapper: backup, flash, restore
     docs/analysis.md             analysis notes
