@@ -1,0 +1,169 @@
+diff --git a/drivers/misc/mediatek/connectivity/wlan/gen2/common/wlan_lib.c b/drivers/misc/mediatek/connectivity/wlan/gen2/common/wlan_lib.c
+index c4de12d5..3a16eefc 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/gen2/common/wlan_lib.c
++++ b/drivers/misc/mediatek/connectivity/wlan/gen2/common/wlan_lib.c
+@@ -4063,7 +4063,7 @@ WLAN_STATUS wlanQueryNicCapability(IN P_ADAPTER_T prAdapter)
+ 	prAdapter->fgTdlsIsSup = 0;
+ #endif /* CFG_SUPPORT_TDLS */
+ 
+-//	if (!(prEventNicCapability->ucFeatureSet & (1 << FEATURE_SET_OFFSET_5G_SUPPORT)))
++	if (!(prEventNicCapability->ucFeatureSet & (1 << FEATURE_SET_OFFSET_5G_SUPPORT)))
+ 		prAdapter->fgEnable5GBand = FALSE;	/* firmware does not support */
+ 
+ #if CFG_ENABLE_CAL_LOG
+@@ -4572,10 +4572,10 @@ WLAN_STATUS wlanLoadManufactureData(IN P_ADAPTER_T prAdapter, IN P_REG_INFO_T pr
+ 	/* if(prRegInfo->ucEnable5GBand) { // Frank workaround */
+ 	if (1) {
+ 		/* check if it is disabled by hardware */
+-//		if (prAdapter->fgIsHw5GBandDisabled || prRegInfo->ucSupport5GBand == 0)
++		if (prAdapter->fgIsHw5GBandDisabled)
+ 			prAdapter->fgEnable5GBand = FALSE;
+-//		else
+-//			prAdapter->fgEnable5GBand = TRUE;
++		else
++			prAdapter->fgEnable5GBand = TRUE;
+ 	} else
+ 		prAdapter->fgEnable5GBand = FALSE;
+ 
+diff --git a/drivers/misc/mediatek/connectivity/wlan/gen2/mgmt/assoc.c b/drivers/misc/mediatek/connectivity/wlan/gen2/mgmt/assoc.c
+index f02d7c3b..34227879 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/gen2/mgmt/assoc.c
++++ b/drivers/misc/mediatek/connectivity/wlan/gen2/mgmt/assoc.c
+@@ -1549,6 +1549,8 @@ WLAN_STATUS assocProcessRxAssocReqFrame(IN P_ADAPTER_T prAdapter, IN P_SW_RFB_T
+ 			for (i = 0; i < (sizeof(rxAssocReqIETable) / sizeof(VERIFY_IE_ENTRY_T)); i++) {
+ 
+ 				if ((IE_ID(pucIE)) == rxAssocReqIETable[i].ucElemID) {
++					if (rxAssocReqIETable[i].pfnVarifyIE == NULL)
++						continue;
+ 					rxAssocReqIETable[i].pfnVarifyIE(prAdapter, prSwRfb, (P_IE_HDR_T) pucIE,
+ 									 &u2StatusCode);
+ 
+diff --git a/drivers/misc/mediatek/connectivity/wlan/gen2/os/linux/gl_p2p.c b/drivers/misc/mediatek/connectivity/wlan/gen2/os/linux/gl_p2p.c
+index 8de075a3..d452811f 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/gen2/os/linux/gl_p2p.c
++++ b/drivers/misc/mediatek/connectivity/wlan/gen2/os/linux/gl_p2p.c
+@@ -615,27 +615,29 @@ static struct ieee80211_channel mtk_2ghz_channels[] = {
+ 	CHAN2G(14, 2484, 0),
+ };
+ 
++#define P2P_CHAN5G_RESTRICTED (IEEE80211_CHAN_NO_IR | IEEE80211_CHAN_RADAR | IEEE80211_CHAN_GO_CONCURRENT)
++
+ static struct ieee80211_channel mtk_5ghz_a_channels[] = {
+-	CHAN5G(34, 0), CHAN5G(36, 0),
+-	CHAN5G(38, 0), CHAN5G(40, 0),
+-	CHAN5G(42, 0), CHAN5G(44, 0),
+-	CHAN5G(46, 0), CHAN5G(48, 0),
+-	CHAN5G(52, 0), CHAN5G(56, 0),
+-	CHAN5G(60, 0), CHAN5G(64, 0),
+-	CHAN5G(100, 0), CHAN5G(104, 0),
+-	CHAN5G(108, 0), CHAN5G(112, 0),
+-	CHAN5G(116, 0), CHAN5G(120, 0),
+-	CHAN5G(124, 0), CHAN5G(128, 0),
+-	CHAN5G(132, 0), CHAN5G(136, 0),
+-	CHAN5G(140, 0), CHAN5G(149, 0),
+-	CHAN5G(153, 0), CHAN5G(157, 0),
+-	CHAN5G(161, 0), CHAN5G(165, 0),
+-	CHAN5G(169, 0), CHAN5G(173, 0),
+-	CHAN5G(184, 0), CHAN5G(188, 0),
+-	CHAN5G(192, 0), CHAN5G(196, 0),
+-	CHAN5G(200, 0), CHAN5G(204, 0),
+-	CHAN5G(208, 0), CHAN5G(212, 0),
+-	CHAN5G(216, 0),
++	CHAN5G(34, P2P_CHAN5G_RESTRICTED), CHAN5G(36, 0),
++	CHAN5G(38, P2P_CHAN5G_RESTRICTED), CHAN5G(40, 0),
++	CHAN5G(42, P2P_CHAN5G_RESTRICTED), CHAN5G(44, 0),
++	CHAN5G(46, P2P_CHAN5G_RESTRICTED), CHAN5G(48, 0),
++	CHAN5G(52, P2P_CHAN5G_RESTRICTED), CHAN5G(56, P2P_CHAN5G_RESTRICTED),
++	CHAN5G(60, P2P_CHAN5G_RESTRICTED), CHAN5G(64, P2P_CHAN5G_RESTRICTED),
++	CHAN5G(100, P2P_CHAN5G_RESTRICTED), CHAN5G(104, P2P_CHAN5G_RESTRICTED),
++	CHAN5G(108, P2P_CHAN5G_RESTRICTED), CHAN5G(112, P2P_CHAN5G_RESTRICTED),
++	CHAN5G(116, P2P_CHAN5G_RESTRICTED), CHAN5G(120, P2P_CHAN5G_RESTRICTED),
++	CHAN5G(124, P2P_CHAN5G_RESTRICTED), CHAN5G(128, P2P_CHAN5G_RESTRICTED),
++	CHAN5G(132, P2P_CHAN5G_RESTRICTED), CHAN5G(136, P2P_CHAN5G_RESTRICTED),
++	CHAN5G(140, P2P_CHAN5G_RESTRICTED), CHAN5G(149, P2P_CHAN5G_RESTRICTED),
++	CHAN5G(153, P2P_CHAN5G_RESTRICTED), CHAN5G(157, P2P_CHAN5G_RESTRICTED),
++	CHAN5G(161, P2P_CHAN5G_RESTRICTED), CHAN5G(165, P2P_CHAN5G_RESTRICTED),
++	CHAN5G(169, P2P_CHAN5G_RESTRICTED), CHAN5G(173, P2P_CHAN5G_RESTRICTED),
++	CHAN5G(184, P2P_CHAN5G_RESTRICTED), CHAN5G(188, P2P_CHAN5G_RESTRICTED),
++	CHAN5G(192, P2P_CHAN5G_RESTRICTED), CHAN5G(196, P2P_CHAN5G_RESTRICTED),
++	CHAN5G(200, P2P_CHAN5G_RESTRICTED), CHAN5G(204, P2P_CHAN5G_RESTRICTED),
++	CHAN5G(208, P2P_CHAN5G_RESTRICTED), CHAN5G(212, P2P_CHAN5G_RESTRICTED),
++	CHAN5G(216, P2P_CHAN5G_RESTRICTED),
+ };
+ 
+ /* for cfg80211 - rate table */
+diff --git a/drivers/misc/mediatek/connectivity/wlan/gen2/os/linux/gl_p2p_kal.c b/drivers/misc/mediatek/connectivity/wlan/gen2/os/linux/gl_p2p_kal.c
+index e9f1c7ce..cff91800 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/gen2/os/linux/gl_p2p_kal.c
++++ b/drivers/misc/mediatek/connectivity/wlan/gen2/os/linux/gl_p2p_kal.c
+@@ -1146,10 +1146,14 @@ struct ieee80211_channel *kalP2pFuncGetChannelEntry(IN P_GL_P2P_INFO_T prP2pInfo
+ 		bands = &prP2pInfo->prWdev->wiphy->bands[0];
+ 		switch (prChannelInfo->eBand) {
+ 		case BAND_2G4:
++			if (bands[IEEE80211_BAND_2GHZ] == NULL)
++				break;
+ 			prTargetChannelEntry = bands[IEEE80211_BAND_2GHZ]->channels;
+ 			u4TblSize = bands[IEEE80211_BAND_2GHZ]->n_channels;
+ 			break;
+ 		case BAND_5G:
++			if (bands[IEEE80211_BAND_5GHZ] == NULL)
++				break;
+ 			prTargetChannelEntry = bands[IEEE80211_BAND_5GHZ]->channels;
+ 			u4TblSize = bands[IEEE80211_BAND_5GHZ]->n_channels;
+ 			break;
+diff --git a/net/wireless/chan.c b/net/wireless/chan.c
+index 92ae263e..208e3622 100644
+--- a/net/wireless/chan.c
++++ b/net/wireless/chan.c
+@@ -779,6 +779,39 @@ static bool cfg80211_go_permissive_chan(struct cfg80211_registered_device *rdev,
+ 	return false;
+ }
+ 
++static bool cfg80211_sta_following_same_chan(struct ieee80211_channel *chan)
++{
++	struct cfg80211_registered_device *rdev_iter;
++	struct wireless_dev *wdev_iter;
++
++	ASSERT_RTNL();
++
++	if (!chan)
++		return false;
++
++	list_for_each_entry(rdev_iter, &cfg80211_rdev_list, list) {
++		list_for_each_entry(wdev_iter, &rdev_iter->wdev_list, list) {
++			struct ieee80211_channel *other_chan = NULL;
++
++			if (wdev_iter->iftype != NL80211_IFTYPE_STATION ||
++			    !wdev_iter->netdev ||
++			    !netif_running(wdev_iter->netdev))
++				continue;
++
++			wdev_lock(wdev_iter);
++			if (wdev_iter->current_bss)
++				other_chan = wdev_iter->current_bss->pub.channel;
++			wdev_unlock(wdev_iter);
++
++			if (other_chan &&
++			    other_chan->center_freq == chan->center_freq)
++				return true;
++		}
++	}
++
++	return false;
++}
++
+ bool cfg80211_reg_can_beacon(struct wiphy *wiphy,
+ 			     struct cfg80211_chan_def *chandef,
+ 			     enum nl80211_iftype iftype)
+@@ -796,7 +829,10 @@ bool cfg80211_reg_can_beacon(struct wiphy *wiphy,
+ 	 * so set this flag only if such relaxations are not enabled and
+ 	 * the conditions are not met.
+ 	 */
+-	if (iftype != NL80211_IFTYPE_P2P_GO ||
++	if ((iftype == NL80211_IFTYPE_P2P_GO || iftype == NL80211_IFTYPE_AP) &&
++	    cfg80211_sta_following_same_chan(chandef->chan)) {
++		prohibited_flags = IEEE80211_CHAN_DISABLED;
++	} else if (iftype != NL80211_IFTYPE_P2P_GO ||
+ 	    !cfg80211_go_permissive_chan(rdev, chandef->chan))
+ 		prohibited_flags |= IEEE80211_CHAN_NO_IR;
+ 

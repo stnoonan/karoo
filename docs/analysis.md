@@ -180,4 +180,4 @@ restrictions, and dynamic transitions across connect (ch 100), roam
 `prAdapter`.
 
 Status: 5g_v5 was flashed and read back on 30 Dec 2026 at 10:06 (UTC+0).
-On-device verification is pending.
+On-device verification confirmed: wireless Android Auto works with the configuration in [Open Headunit setup](open-headunit-setup.md).

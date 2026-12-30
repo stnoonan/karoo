@@ -33,6 +33,16 @@ Use v3 if you do not want 5 GHz. If you enable 5 GHz, use 5g_v5.
 No boot images are distributed here, because they contain Hammerhead's
 firmware. Build them from your own dump.
 
+## Open Headunit and source builds
+
+- [Open Headunit setup](docs/open-headunit-setup.md): tested wireless Android
+  Auto configuration, larger portrait text and icons, keeping audio on the
+  phone, and connection troubleshooting.
+- [Building from source](docs/source-build.md): experimental kernel build from
+  Hammerhead's GPL release with the same Wi-Fi fixes
+  ([patch](source/karoo1-wifi-fixes.patch)). That source is missing several
+  sensor drivers; the binary-patched `5g_v5` image is recommended.
+
 ## The crashes
 
 ### Crash 1: NULL dereference in `kalP2pFuncGetChannelEntry`
@@ -241,7 +251,9 @@ Safety procedure:
   Wi-Fi Direct group while the station interface was associated on DFS
   channel 100 (5500 MHz), which led to v5.
 - 5g_v5: flashed and read back on 30 Dec 2026 at 10:06 (UTC+0). On-device
-  verification is pending.
+  verification confirmed: wireless Android Auto works, including with the
+  [Open Headunit setup](docs/open-headunit-setup.md) for larger text and audio
+  kept on the phone.
 
 ## Risks and legal notes
 
@@ -276,6 +288,12 @@ Safety procedure:
     tools/verify_karoo_boot.py   offline checks and optional emulation
     tools/karoo_mtk.py           mtkclient wrapper: backup, flash, restore
     docs/analysis.md             analysis notes
+    docs/open-headunit-setup.md  tested Open Headunit configuration
+    docs/source-build.md         experimental build from GPL source
+    tools/pack_gpl_boot.py       packages the experimental source-built kernel
+    tools/verify_gpl_boot.py     offline checks for the source-built kernel
+    tools/compare_text.py        compares source-built and stock kernel symbols
+    source/karoo1-wifi-fixes.patch  Wi-Fi fixes for the GPL source tree
     docs/crash1-*.txt            cleaned oops excerpt, crash 1
     docs/crash2-*.txt            cleaned oops excerpt, crash 2
 
