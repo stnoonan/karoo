@@ -1,0 +1,22 @@
+Crash 1: NULL dereference in kalP2pFuncGetChannelEntry (stock kernel)
+Excerpt from the saved kernel oops. Memory dumps, timestamps and device identifiers removed.
+
+ (0)[1404:tx_thread]Unable to handle kernel NULL pointer dereference at virtual address 00000000
+ (0)[1404:tx_thread]pgd = c0004000
+[00000000] *pgd=00000000
+-(0)[1404:tx_thread]Internal error: Oops: 5 [#1] PREEMPT SMP ARM
+disable aee kernel api
+-(0)[1404:tx_thread]CPU: 0 PID: 1404 Comm: tx_thread Tainted: G        W      3.18.19 #1
+-(0)[1404:tx_thread]task: d3e96600 ti: d3124000 task.ti: d3124000
+-(0)[1404:tx_thread]PC is at kalP2pFuncGetChannelEntry+0x40/0xc0
+-(0)[1404:tx_thread]LR is at kalP2PIndicateBssInfo+0x50/0x22c
+-(0)[1404:tx_thread]pc : [<c059b050>]    lr : [<c059b328>]    psr: 600d0013
+sp : d3125d18  ip : 00000000  fp : d3125d24
+-(0)[1404:tx_thread]r10: c0e4d540  r9 : e7667b00  r8 : 00000000
+-(0)[1404:tx_thread]r7 : 00000192  r6 : e8483000  r5 : d3125d68  r4 : cfaa6a8c
+-(0)[1404:tx_thread]r3 : 00000000  r2 : d8b2fd40  r1 : d3125d68  r0 : e8483000
+-(0)[1404:tx_thread]Flags: nZCv  IRQs on  FIQs on  Mode SVC_32  ISA ARM  Segment kernel
+-(0)[1404:tx_thread]Control: 10c0383d  Table: 52b0806a  DAC: 00000015
+
+The unwound backtrace only shows the oops handling path. The caller is known from LR:
+  LR c059b328 = kalP2PIndicateBssInfo+0x50, which calls kalP2pFuncGetChannelEntry at c059b324.

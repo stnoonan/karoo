@@ -1,0 +1,38 @@
+Crash 2: prefetch abort at address 0 in assocProcessRxAssocReqFrame (after the crash 1 fix)
+Excerpt from the saved kernel oops of 29 Dec 2026. Memory dumps, timestamps and device identifiers removed.
+
+ (0)[1527:tx_thread]Unable to handle kernel NULL pointer dereference at virtual address 00000000
+ (0)[1527:tx_thread]pgd = c0004000
+[00000000] *pgd=00000000
+-(0)[1527:tx_thread]Internal error: Oops: 80000005 [#1] PREEMPT SMP ARM
+disable aee kernel api
+-(0)[1527:tx_thread]CPU: 0 PID: 1527 Comm: tx_thread Tainted: G        W      3.18.19 #1
+-(0)[1527:tx_thread]task: d3f29000 ti: d2d76000 task.ti: d2d76000
+-(0)[1527:tx_thread]PC is at 0x0
+-(0)[1527:tx_thread]LR is at assocProcessRxAssocReqFrame+0x220/0x864
+-(0)[1527:tx_thread]pc : [<00000000>]    lr : [<c05a62b4>]    psr: 600b0113
+sp : d2d77d30  ip : 00000000  fp : d2d77d9c
+-(0)[1527:tx_thread]r10: e77304b0  r9 : e7730000  r8 : 00000097
+-(0)[1527:tx_thread]r7 : c0de0640  r6 : e77f4af8  r5 : 0000007e  r4 : cfbf1566
+
+Backtrace (oops handling frames omitted):
+-(0)[1527:tx_thread][<c05a6094>] (assocProcessRxAssocReqFrame) from [<c05a4270>] (aaaFsmRunEventRxAssoc+0x290/0x394)
+ r10:c0e4d540 r9:e7737b00 r8:c10b6880 r7:00000000 r6:e77f4af8 r5:e7730000
+ r4:e77304b0
+-(0)[1527:tx_thread][<c05a3fe0>] (aaaFsmRunEventRxAssoc) from [<c05656d0>] (nicRxProcessMgmtPacket+0x98/0x1b0)
+ r7:00000000 r6:c0a0fe4c r5:e7730000 r4:e77f4af8
+-(0)[1527:tx_thread][<c0565638>] (nicRxProcessMgmtPacket) from [<c05658ac>] (nicRxProcessRFBs+0xc4/0x2c4)
+ r7:e7730000 r6:e7737b08 r5:c10b6cec r4:e77f4af8
+-(0)[1527:tx_thread][<c05657e8>] (nicRxProcessRFBs) from [<c0565f74>] (nicProcessRxInterrupt+0x28/0x8c)
+ r10:c0e4c1f0 r9:c10b6cec r8:c10b6880 r7:c0a0f80c r6:c0dde77c r5:e7730000
+ r4:e7730000
+-(0)[1527:tx_thread][<c0565f4c>] (nicProcessRxInterrupt) from [<c05590a0>] (nicProcessIST_impl+0x8c/0x1f8)
+ r4:c0dde774
+-(0)[1527:tx_thread][<c0559014>] (nicProcessIST_impl) from [<c055929c>] (nicProcessIST+0x90/0x1b0)
+ r10:d87c7798 r9:d800a854 r8:ffffff0f r7:c0e4c1f0 r6:c10b6cec r5:e7730000
+ r4:00000000
+-(0)[1527:tx_thread][<c055920c>] (nicProcessIST) from [<c0535c40>] (wlanIST+0x50/0x170)
+ r8:c0e50648 r7:c10b6cec r6:e7730000 r5:e77382a0 r4:e7738200
+-(0)[1527:tx_thread][<c0535bf0>] (wlanIST) from [<c057a974>] (tx_thread+0x50c/0x6e4)
+ r6:d800a440 r5:d2d77f1c r4:d800a340
+-(0)[1527:tx_thread][<c057a468>] (tx_thread) from [<c0042900>] (kthread+0xe8/0xfc)

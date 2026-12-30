@@ -1,0 +1,12 @@
+# Device images and dumps are never committed
+*.img
+*.bin
+backup/
+backups/
+flash/
+logs/
+out/
+
+# Python
+__pycache__/
+*.pyc

@@ -1,0 +1,399 @@
+{
+  "device": "Hammerhead Karoo 1 (MT6735, Android 6.0, kernel 3.18.19, Hammerhead software 4.122.1 (ro.hh.build.version 1.352.1409.3))",
+  "stock_boot_sha256": "990f4ff10504f60f259b02198aecacb64280f5be180ad86611615af254a8aa4e",
+  "addressing": {
+    "kernel_virtual_base": "0xc0008000",
+    "offset": "byte offset in the decompressed kernel (Image); VA = offset + 0xc0008000",
+    "byte_order": "instruction words are little-endian, as stored; multi-byte fields are hex strings of the stored bytes",
+    "gzip_stream_length": 6494299,
+    "gzip_size_word_offset_in_zImage": "0x63600f"
+  },
+  "patches": {
+    "crash1_p2p_null_band": {
+      "purpose": "kalP2pFuncGetChannelEntry: check the 5 GHz band pointer for NULL before dereferencing it. With 5 GHz disabled by Hammerhead the pointer is NULL, and a 5 GHz Wi-Fi Direct beacon caused a NULL dereference and reboot.",
+      "function": "kalP2pFuncGetChannelEntry (0xc059b010)",
+      "words": [
+        {
+          "offset": "0x593050",
+          "va": "0xc059b050",
+          "old": "000093e5",
+          "new": "0300b0e1",
+          "old_insn": "ldr r0, [r3]",
+          "new_insn": "movs r0, r3"
+        },
+        {
+          "offset": "0x593054",
+          "va": "0xc059b054",
+          "old": "0cc093e5",
+          "new": "00a89d08",
+          "old_insn": "ldr ip, [r3, #0xc]",
+          "new_insn": "ldmeq sp, {fp, sp, pc}"
+        },
+        {
+          "offset": "0x593058",
+          "va": "0xc059b058",
+          "old": "000050e3",
+          "new": "0cc09315",
+          "old_insn": "cmp r0, #0",
+          "new_insn": "ldrne ip, [r3, #0xc]"
+        },
+        {
+          "offset": "0x59305c",
+          "va": "0xc059b05c",
+          "old": "00a89d08",
+          "new": "00009315",
+          "old_insn": "ldmeq sp, {fp, sp, pc}",
+          "new_insn": "ldrne r0, [r3]"
+        }
+      ]
+    },
+    "crash2_assoc_ext_ie": {
+      "purpose": "assocProcessRxAssocReqFrame: turn the bne into an unconditional b so element ID 255 never matches the placeholder table entry {255, NULL} at 0xc0de06b8 and is skipped like any unknown element. Modern phones send extension elements (ID 255, e.g. ext 137) in association requests.",
+      "function": "assocProcessRxAssocReqFrame (0xc05a6094)",
+      "words": [
+        {
+          "offset": "0x59e298",
+          "va": "0xc05a6298",
+          "changed_byte_offset": "0x59e29b",
+          "changed_byte_va": "0xc05a629b",
+          "old": "e5ffff1a",
+          "new": "e5ffffea",
+          "old_insn": "bne 0xc05a6234",
+          "new_insn": "b 0xc05a6234"
+        }
+      ]
+    },
+    "optional_5ghz_enable": {
+      "purpose": "wlanLoadManufactureData: store 1 instead of 0 into fgEnable5GBand, enabling the 5 GHz band that Hammerhead disabled in software. Not certified for 5 GHz; calibration uses generic NVRAM defaults.",
+      "function": "wlanLoadManufactureData",
+      "words": [
+        {
+          "offset": "0x53187c",
+          "va": "0xc053987c",
+          "old": "0020a0e3",
+          "new": "0120a0e3",
+          "old_insn": "mov r2, #0",
+          "new_insn": "mov r2, #1"
+        }
+      ]
+    },
+    "v4_go_ap_channel_limit": {
+      "purpose": "Set flags IEEE80211_CHAN_NO_IR|IEEE80211_CHAN_RADAR (0x0a) on every entry of the P2P/AP wiphy 5 GHz channel table (mtk_5ghz_a_channels, 0xc0ddfb78, 39 entries of 0x34 bytes, flags at +8) except channels 36, 40, 44 and 48, so a GO/AP never starts on a DFS channel or outside 36-48. The driver has no radar detection. RADAR is included because cfg80211 beacon hints clear a bare NO_IR. The STA table and 2.4 GHz are unchanged.",
+      "table": "mtk_5ghz_a_channels",
+      "bytes": [
+        {
+          "channel": 34,
+          "freq_mhz": 5170,
+          "offset": "0xdd7b80",
+          "va": "0xc0ddfb80",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 38,
+          "freq_mhz": 5190,
+          "offset": "0xdd7be8",
+          "va": "0xc0ddfbe8",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 42,
+          "freq_mhz": 5210,
+          "offset": "0xdd7c50",
+          "va": "0xc0ddfc50",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 46,
+          "freq_mhz": 5230,
+          "offset": "0xdd7cb8",
+          "va": "0xc0ddfcb8",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 52,
+          "freq_mhz": 5260,
+          "offset": "0xdd7d20",
+          "va": "0xc0ddfd20",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 56,
+          "freq_mhz": 5280,
+          "offset": "0xdd7d54",
+          "va": "0xc0ddfd54",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 60,
+          "freq_mhz": 5300,
+          "offset": "0xdd7d88",
+          "va": "0xc0ddfd88",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 64,
+          "freq_mhz": 5320,
+          "offset": "0xdd7dbc",
+          "va": "0xc0ddfdbc",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 100,
+          "freq_mhz": 5500,
+          "offset": "0xdd7df0",
+          "va": "0xc0ddfdf0",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 104,
+          "freq_mhz": 5520,
+          "offset": "0xdd7e24",
+          "va": "0xc0ddfe24",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 108,
+          "freq_mhz": 5540,
+          "offset": "0xdd7e58",
+          "va": "0xc0ddfe58",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 112,
+          "freq_mhz": 5560,
+          "offset": "0xdd7e8c",
+          "va": "0xc0ddfe8c",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 116,
+          "freq_mhz": 5580,
+          "offset": "0xdd7ec0",
+          "va": "0xc0ddfec0",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 120,
+          "freq_mhz": 5600,
+          "offset": "0xdd7ef4",
+          "va": "0xc0ddfef4",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 124,
+          "freq_mhz": 5620,
+          "offset": "0xdd7f28",
+          "va": "0xc0ddff28",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 128,
+          "freq_mhz": 5640,
+          "offset": "0xdd7f5c",
+          "va": "0xc0ddff5c",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 132,
+          "freq_mhz": 5660,
+          "offset": "0xdd7f90",
+          "va": "0xc0ddff90",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 136,
+          "freq_mhz": 5680,
+          "offset": "0xdd7fc4",
+          "va": "0xc0ddffc4",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 140,
+          "freq_mhz": 5700,
+          "offset": "0xdd7ff8",
+          "va": "0xc0ddfff8",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 149,
+          "freq_mhz": 5745,
+          "offset": "0xdd802c",
+          "va": "0xc0de002c",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 153,
+          "freq_mhz": 5765,
+          "offset": "0xdd8060",
+          "va": "0xc0de0060",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 157,
+          "freq_mhz": 5785,
+          "offset": "0xdd8094",
+          "va": "0xc0de0094",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 161,
+          "freq_mhz": 5805,
+          "offset": "0xdd80c8",
+          "va": "0xc0de00c8",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 165,
+          "freq_mhz": 5825,
+          "offset": "0xdd80fc",
+          "va": "0xc0de00fc",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 169,
+          "freq_mhz": 5845,
+          "offset": "0xdd8130",
+          "va": "0xc0de0130",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 173,
+          "freq_mhz": 5865,
+          "offset": "0xdd8164",
+          "va": "0xc0de0164",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 184,
+          "freq_mhz": 5920,
+          "offset": "0xdd8198",
+          "va": "0xc0de0198",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 188,
+          "freq_mhz": 5940,
+          "offset": "0xdd81cc",
+          "va": "0xc0de01cc",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 192,
+          "freq_mhz": 5960,
+          "offset": "0xdd8200",
+          "va": "0xc0de0200",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 196,
+          "freq_mhz": 5980,
+          "offset": "0xdd8234",
+          "va": "0xc0de0234",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 200,
+          "freq_mhz": 6000,
+          "offset": "0xdd8268",
+          "va": "0xc0de0268",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 204,
+          "freq_mhz": 6020,
+          "offset": "0xdd829c",
+          "va": "0xc0de029c",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 208,
+          "freq_mhz": 6040,
+          "offset": "0xdd82d0",
+          "va": "0xc0de02d0",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 212,
+          "freq_mhz": 6060,
+          "offset": "0xdd8304",
+          "va": "0xc0de0304",
+          "old": "00",
+          "new": "0a"
+        },
+        {
+          "channel": 216,
+          "freq_mhz": 6080,
+          "offset": "0xdd8338",
+          "va": "0xc0de0338",
+          "old": "00",
+          "new": "0a"
+        }
+      ]
+    }
+  },
+  "variants": {
+    "v3": {
+      "file": "patched_boot_v3.img",
+      "sha256": "78b2236ee2e74e27989b101cdeab69b63c4f25be1e9da0b2c4698f65db5f11b9",
+      "includes": [
+        "crash1_p2p_null_band",
+        "crash2_assoc_ext_ie"
+      ],
+      "note": "both crash fixes, 2.4 GHz only"
+    },
+    "5g_v3": {
+      "file": "patched_boot_5g_v3.img",
+      "sha256": "5c4e43f841dbdffe058abfc18568704b2eb2a10f4b44140c270d68eaeda5d14f",
+      "includes": [
+        "crash1_p2p_null_band",
+        "crash2_assoc_ext_ie",
+        "optional_5ghz_enable"
+      ],
+      "note": "both crash fixes plus 5 GHz; the GO may follow the STA onto a DFS channel"
+    },
+    "5g_v4": {
+      "file": "patched_boot_5g_v4.img",
+      "sha256": "c4c06f9370469cd92c45b942e0aafd8e2cc63ced7d232c879cebb7750945526a",
+      "includes": [
+        "crash1_p2p_null_band",
+        "crash2_assoc_ext_ie",
+        "optional_5ghz_enable",
+        "v4_go_ap_channel_limit"
+      ],
+      "note": "recommended if using 5 GHz"
+    }
+  }
+}
