@@ -34,6 +34,15 @@ Filter by the `OPENHU` tag because other tags can fill the log. The physical
 size of Android Auto elements grows as the DPI **increases**; it is not the
 case that a lower DPI makes them bigger.
 
+## Starting automatically at boot
+
+Enable Settings > Automation > Auto-start settings > **Start on boot**, leave
+**Wait in the background** Off, and save. After a reboot, Open Headunit opens
+automatically and Android Auto reconnects to the paired phone. Hammerhead
+remains the default home app. To return to the Hammerhead UI without ending
+the session, press Back and choose **Move to Background**; reopen Open Headunit
+from the Hammerhead app menu to return to Android Auto.
+
 ## Why 720p and 300 DPI
 
 In portrait mode, Open Headunit sends 720x1280 video to the phone even when
